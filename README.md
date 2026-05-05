@@ -5,6 +5,8 @@ Self-hosted ROM database with search, disk-usage stats, and URL import. Built fo
 ## Features
 - Searchable ROM library with console filters
 - URL importer that downloads ROM files from a page
+- File explorer to upload and manage folders
+- Saved sources for quick re-imports
 - Disk usage and per-console storage breakdown
 - Responsive, clean UI
 

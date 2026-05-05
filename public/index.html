@@ -24,6 +24,7 @@
         </div>
         <div class="nav">
           <button class="nav-btn active" data-panel="library">Library</button>
+          <button class="nav-btn" data-panel="files">Files</button>
           <button class="nav-btn" data-panel="import">Import</button>
           <button class="nav-btn" data-panel="status">Status</button>
         </div>
@@ -85,6 +86,27 @@
           </div>
         </section>
 
+        <section class="panel" id="panel-files">
+          <div class="card">
+            <div class="file-toolbar">
+              <div class="path-display" id="filePath">/</div>
+              <div class="file-actions">
+                <button id="upBtn" class="ghost">Up</button>
+                <button id="newFolderBtn" class="ghost">New Folder</button>
+                <label class="file-upload">
+                  <input id="fileInput" type="file" multiple />
+                  <span>Upload Files</span>
+                </label>
+              </div>
+            </div>
+            <div class="file-list" id="fileList"></div>
+            <div class="upload-progress hidden" id="uploadProgress">
+              <div class="upload-bar" id="uploadBar"></div>
+              <div class="upload-label" id="uploadLabel">0%</div>
+            </div>
+          </div>
+        </section>
+
         <section class="panel" id="panel-import">
           <div class="card">
             <h2>Import ROMs from URL</h2>
@@ -97,8 +119,11 @@
               <input id="importUrl" type="url" placeholder="https://example.com/roms" />
             </div>
             <div class="form-row">
-              <label for="importConsole">Console Folder</label>
-              <input id="importConsole" type="text" placeholder="snes" />
+              <label for="importConsoleSelect">Console Folder</label>
+              <select id="importConsoleSelect">
+                <option value="">Select console</option>
+              </select>
+              <input id="importConsole" type="text" placeholder="Or type new console name" />
             </div>
             <div class="form-row">
               <label for="importMax">Max Files</label>
@@ -106,6 +131,26 @@
             </div>
             <button id="importBtn" class="primary">Start Import</button>
             <div class="import-log" id="importLog"></div>
+          </div>
+          <div class="card">
+            <h2>Saved Sources</h2>
+            <div class="form-row">
+              <label for="sourceName">Source Name</label>
+              <input id="sourceName" type="text" placeholder="Example ROM Archive" />
+            </div>
+            <div class="form-row">
+              <label for="sourceUrl">Source URL</label>
+              <input id="sourceUrl" type="url" placeholder="https://example.com/roms" />
+            </div>
+            <div class="form-row">
+              <label for="sourceConsole">Console Folder</label>
+              <select id="sourceConsole">
+                <option value="">Select console</option>
+              </select>
+            </div>
+            <button id="addSourceBtn" class="ghost">Add Source</button>
+            <div class="source-list" id="sourceList"></div>
+            <button id="runSourcesBtn" class="primary">Run Saved Sources</button>
           </div>
         </section>
 

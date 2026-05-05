@@ -5,6 +5,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { pipeline } from "stream/promises";
 import { Readable } from "stream";
+import Busboy from "busboy";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,6 +15,7 @@ const PORT = process.env.PORT || 3000;
 const ROM_BASE_DIR = path.resolve(process.env.ROM_BASE_DIR || path.join(__dirname, "roms"));
 const INDEX_DIR = path.join(ROM_BASE_DIR, ".romdb");
 const INDEX_FILE = process.env.ROM_INDEX_FILE || path.join(INDEX_DIR, "index.json");
+const SOURCES_FILE = path.join(INDEX_DIR, "sources.json");
 
 const ALLOWED_EXT = new Set(
   (process.env.ROM_EXTENSIONS ||
@@ -60,6 +62,30 @@ async function saveIndexToDisk() {
   await ensureIndexDir();
   const payload = JSON.stringify({ roms: romIndex, lastScanAt }, null, 2);
   await fsp.writeFile(INDEX_FILE, payload, "utf8");
+}
+
+function resolveSafePath(rel = "") {
+  const target = path.resolve(ROM_BASE_DIR, rel);
+  const base = ROM_BASE_DIR.endsWith(path.sep) ? ROM_BASE_DIR : `${ROM_BASE_DIR}${path.sep}`;
+  if (target !== ROM_BASE_DIR && !target.startsWith(base)) {
+    throw new Error("invalid_path");
+  }
+  return target;
+}
+
+async function loadSources() {
+  try {
+    const raw = await fsp.readFile(SOURCES_FILE, "utf8");
+    const data = JSON.parse(raw);
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+async function saveSources(sources) {
+  await ensureIndexDir();
+  await fsp.writeFile(SOURCES_FILE, JSON.stringify(sources, null, 2), "utf8");
 }
 
 async function scanDirRecursive(dir, results) {
@@ -242,6 +268,48 @@ async function importFromUrl({ url, consoleName, max }) {
   return { imported, skipped, totalFound: links.length };
 }
 
+async function listFiles(relPath) {
+  const dirPath = resolveSafePath(relPath);
+  const entries = await fsp.readdir(dirPath, { withFileTypes: true });
+  const items = [];
+  for (const entry of entries) {
+    if (relPath === "" && entry.name === ".romdb") continue;
+    const fullPath = path.join(dirPath, entry.name);
+    const stat = await fsp.stat(fullPath);
+    items.push({
+      name: entry.name,
+      type: entry.isDirectory() ? "dir" : "file",
+      size: stat.size,
+      mtimeMs: stat.mtimeMs
+    });
+  }
+  return items.sort((a, b) => {
+    if (a.type !== b.type) return a.type === "dir" ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+async function createFolder(relPath) {
+  const target = resolveSafePath(relPath);
+  await fsp.mkdir(target, { recursive: true });
+}
+
+async function getUniquePath(dirPath, fileName) {
+  const base = path.basename(fileName, path.extname(fileName));
+  const ext = path.extname(fileName);
+  let candidate = path.join(dirPath, fileName);
+  let counter = 1;
+  while (true) {
+    try {
+      await fsp.access(candidate);
+      candidate = path.join(dirPath, `${base}_${counter}${ext}`);
+      counter += 1;
+    } catch {
+      return candidate;
+    }
+  }
+}
+
 app.get("/api/roms", (req, res) => {
   res.json({ roms: filterAndSortRoms(req.query) });
 });
@@ -288,6 +356,114 @@ app.post("/api/import", async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: String(err.message || err) });
   }
+});
+
+app.get("/api/files", async (req, res) => {
+  const relPath = (req.query.path || "").toString();
+  try {
+    const entries = await listFiles(relPath);
+    res.json({ path: relPath, entries });
+  } catch (err) {
+    res.status(400).json({ error: String(err.message || err) });
+  }
+});
+
+app.post("/api/folders", async (req, res) => {
+  const { path: relPath } = req.body || {};
+  if (!relPath) {
+    res.status(400).json({ error: "path is required" });
+    return;
+  }
+  try {
+    await createFolder(relPath);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: String(err.message || err) });
+  }
+});
+
+app.post("/api/upload", async (req, res) => {
+  const busboy = Busboy({ headers: req.headers });
+  const uploads = [];
+  const skipped = [];
+  let targetDir = "";
+
+  busboy.on("field", (name, value) => {
+    if (name === "dir") targetDir = value || "";
+  });
+
+  busboy.on("file", (name, file, info) => {
+    if (name !== "files") {
+      file.resume();
+      return;
+    }
+    const { filename } = info;
+    const safeName = path.basename(filename);
+    let writeStream;
+    file.pause();
+    file.on("limit", () => {
+      skipped.push({ file: safeName, reason: "limit" });
+    });
+    file.on("end", () => {
+      if (writeStream) writeStream.end();
+    });
+    try {
+      const targetDirPath = resolveSafePath(targetDir);
+      fsp.mkdir(targetDirPath, { recursive: true })
+        .then(() => getUniquePath(targetDirPath, safeName))
+        .then((uniquePath) => {
+          writeStream = fs.createWriteStream(uniquePath);
+          file.pipe(writeStream);
+          uploads.push({ file: path.basename(uniquePath), dir: targetDir });
+          file.resume();
+        })
+        .catch((err) => {
+          skipped.push({ file: safeName, reason: String(err.message || err) });
+          file.resume();
+        });
+    } catch (err) {
+      skipped.push({ file: safeName, reason: String(err.message || err) });
+      file.resume();
+    }
+  });
+
+  busboy.on("finish", async () => {
+    if (uploads.length > 0) {
+      await scanAllRoms();
+    }
+    res.json({ uploaded: uploads, skipped });
+  });
+
+  req.pipe(busboy);
+});
+
+app.get("/api/sources", async (req, res) => {
+  const sources = await loadSources();
+  res.json({ sources });
+});
+
+app.post("/api/sources", async (req, res) => {
+  const { name, url, console: consoleName } = req.body || {};
+  if (!name || !url || !consoleName) {
+    res.status(400).json({ error: "name, url, and console are required" });
+    return;
+  }
+  const sources = await loadSources();
+  sources.push({ name: String(name), url: String(url), console: String(consoleName) });
+  await saveSources(sources);
+  res.json({ sources });
+});
+
+app.delete("/api/sources", async (req, res) => {
+  const { name } = req.query || {};
+  if (!name) {
+    res.status(400).json({ error: "name is required" });
+    return;
+  }
+  const sources = await loadSources();
+  const filtered = sources.filter((s) => s.name !== name);
+  await saveSources(filtered);
+  res.json({ sources: filtered });
 });
 
 app.get("*", (req, res) => {
