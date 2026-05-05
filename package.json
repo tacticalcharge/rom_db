@@ -1,0 +1,17 @@
+{
+  "name": "rom-db",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted ROM database with search, import, and disk usage",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

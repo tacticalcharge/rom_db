@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ROM Vault</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="logo">RV</div>
+          <div>
+            <div class="title">ROM Vault</div>
+            <div class="subtitle">Archive + Index</div>
+          </div>
+        </div>
+        <div class="nav">
+          <button class="nav-btn active" data-panel="library">Library</button>
+          <button class="nav-btn" data-panel="import">Import</button>
+          <button class="nav-btn" data-panel="status">Status</button>
+        </div>
+        <div class="sidebar-footer">
+          <div class="chip">Base: <span id="baseDir">...</span></div>
+          <button id="rescanBtn" class="ghost">Rescan</button>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="hero">
+          <div>
+            <h1>Game ROM Database</h1>
+            <p>Search, track storage, and import ROMs in one place.</p>
+          </div>
+          <div class="stats">
+            <div class="stat-card">
+              <div class="stat-label">Total ROMs</div>
+              <div class="stat-value" id="romCount">0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Disk Used</div>
+              <div class="stat-value" id="diskUsed">0 GB</div>
+              <div class="stat-sub" id="diskMeta">0% · 0 GB free</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Last Scan</div>
+              <div class="stat-value" id="lastScan">—</div>
+            </div>
+          </div>
+        </header>
+
+        <section class="panel panel-active" id="panel-library">
+          <div class="toolbar">
+            <div class="search">
+              <input id="searchInput" type="text" placeholder="Search titles, regions, releases..." />
+            </div>
+            <select id="consoleSelect">
+              <option value="">All Consoles</option>
+            </select>
+            <select id="sortSelect">
+              <option value="name">Name</option>
+              <option value="size">Size</option>
+              <option value="mtime">Last Modified</option>
+            </select>
+            <button id="refreshBtn">Refresh</button>
+          </div>
+
+          <div class="grid" id="consoleGrid"></div>
+
+          <div class="table">
+            <div class="table-head">
+              <div>Name</div>
+              <div>Console</div>
+              <div>Size</div>
+              <div>Modified</div>
+            </div>
+            <div class="table-body" id="romTable"></div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-import">
+          <div class="card">
+            <h2>Import ROMs from URL</h2>
+            <p class="muted">
+              Paste a page URL with downloadable ROM files. The importer will grab files that match allowed
+              extensions and store them under the selected console folder.
+            </p>
+            <div class="form-row">
+              <label for="importUrl">Source URL</label>
+              <input id="importUrl" type="url" placeholder="https://example.com/roms" />
+            </div>
+            <div class="form-row">
+              <label for="importConsole">Console Folder</label>
+              <input id="importConsole" type="text" placeholder="snes" />
+            </div>
+            <div class="form-row">
+              <label for="importMax">Max Files</label>
+              <input id="importMax" type="number" min="1" max="200" value="50" />
+            </div>
+            <button id="importBtn" class="primary">Start Import</button>
+            <div class="import-log" id="importLog"></div>
+          </div>
+        </section>
+
+        <section class="panel" id="panel-status">
+          <div class="card">
+            <h2>Storage Overview</h2>
+            <div id="storageList" class="storage-list"></div>
+          </div>
+          <div class="card">
+            <h2>Notes</h2>
+            <ul class="muted">
+              <li>Files are stored under the ROM base directory configured by <code>ROM_BASE_DIR</code>.</li>
+              <li>Use the Import panel to pull ROMs from a page that hosts direct downloads.</li>
+              <li>Keep backups. Index data is saved in <code>.romdb/index.json</code> within the ROM base.</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
